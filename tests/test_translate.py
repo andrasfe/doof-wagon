@@ -335,6 +335,132 @@ def test_war_rig_to_priors_does_not_overwrite_explicit_hints() -> None:
     ]
 
 
+def test_paragraph_literals_produce_field_level_seeds() -> None:
+    """Paragraph prose that mentions `FIELD = 'CODE'` pairs should surface as
+    seed_test_cases Specter can execute directly. This is the cross-paragraph
+    knowledge Specter can't compute from the AST."""
+    from doof_wagon.translate import war_rig_to_priors
+
+    doc = {
+        "schema_version": "1.0",
+        "module": "CBTRN02C",
+        "round": 1,
+        "producer": "war_rig",
+        "business_rules": [],
+        "open_questions": [],
+        "branch_priority_hints": {"high": [], "low": []},
+        "dead_code_candidates": [],
+        "paragraph_literals": [
+            {
+                "paragraph": "1000-DALYTRAN-GET-NEXT",
+                "literals": ["00", "10"],
+                "associated_fields": ["WS-DALYTRAN-STATUS"],
+            },
+            {
+                "paragraph": "2700-UPDATE-TCATBAL",
+                "literals": ["23", "00"],
+                "associated_fields": ["WS-TCATBALF-STATUS"],
+            },
+        ],
+        "imperator_signoff": True,
+        "round_metadata": {
+            "started_at": "2026-01-01T00:00:00Z",
+            "completed_at": "2026-01-01T00:05:00Z",
+            "war_rig_version": "0.1.0",
+        },
+    }
+    priors = war_rig_to_priors(doc)
+    seeds = priors.get("seed_test_cases", [])
+
+    # With name-variant expansion we emit several seeds per (field, literal)
+    # pair so name drift between WR prose and AST gets covered. Minimum:
+    # each original (field, literal) must appear in at least one seed.
+    seed_states = [s["input_state"] for s in seeds]
+    assert {"WS-DALYTRAN-STATUS": "00"} in seed_states
+    assert {"WS-DALYTRAN-STATUS": "10"} in seed_states
+    assert {"WS-TCATBALF-STATUS": "23"} in seed_states
+    assert {"WS-TCATBALF-STATUS": "00"} in seed_states
+    # Variant coverage: the stripped forms should also appear.
+    assert {"DALYTRAN-STATUS": "10"} in seed_states
+    assert {"TCATBALF-STATUS": "23"} in seed_states
+    # Each seed carries the source paragraph so Specter can route.
+    for s in seeds:
+        assert s["target_paragraph"]
+        assert s["rationale"]
+
+
+def test_paragraph_literals_emit_name_variants() -> None:
+    """A War Rig-emitted field name like 'DALYTRAN-STATUS' should emit seeds
+    for multiple variants — at least one must match the AST's actual field
+    (e.g., 'WS-DALYTRAN-STATUS'). This mitigates name drift between WR prose
+    and Specter's variable registry."""
+    from doof_wagon.translate import war_rig_to_priors
+
+    doc = {
+        "schema_version": "1.0",
+        "module": "M",
+        "round": 1,
+        "producer": "war_rig",
+        "business_rules": [],
+        "open_questions": [],
+        "branch_priority_hints": {"high": [], "low": []},
+        "dead_code_candidates": [],
+        "paragraph_literals": [
+            {
+                "paragraph": "1000-GET-NEXT",
+                "literals": ["10"],
+                "associated_fields": ["DALYTRAN-STATUS"],
+            },
+        ],
+        "imperator_signoff": True,
+        "round_metadata": {
+            "started_at": "2026-01-01T00:00:00Z",
+            "completed_at": "2026-01-01T00:05:00Z",
+            "war_rig_version": "0.1.0",
+        },
+    }
+    priors = war_rig_to_priors(doc)
+    seeds = priors.get("seed_test_cases", [])
+    fields_emitted = {list(s["input_state"].keys())[0] for s in seeds}
+
+    # Original + WS- prefix variant at minimum.
+    assert "DALYTRAN-STATUS" in fields_emitted
+    assert "WS-DALYTRAN-STATUS" in fields_emitted
+    # All seeds carry the same literal and same paragraph.
+    for s in seeds:
+        assert list(s["input_state"].values()) == ["10"]
+        assert s["target_paragraph"] == "1000-GET-NEXT"
+
+
+def test_paragraph_literals_skipped_when_no_fields() -> None:
+    """If a paragraph's prose mentions literals but no status fields, we can't
+    bind the literals to anything — skip emitting seeds."""
+    from doof_wagon.translate import war_rig_to_priors
+
+    doc = {
+        "schema_version": "1.0",
+        "module": "M",
+        "round": 1,
+        "producer": "war_rig",
+        "business_rules": [],
+        "open_questions": [],
+        "branch_priority_hints": {"high": [], "low": []},
+        "dead_code_candidates": [],
+        "paragraph_literals": [
+            {"paragraph": "0100-ENTRY", "literals": ["00"]},
+        ],
+        "imperator_signoff": True,
+        "round_metadata": {
+            "started_at": "2026-01-01T00:00:00Z",
+            "completed_at": "2026-01-01T00:05:00Z",
+            "war_rig_version": "0.1.0",
+        },
+    }
+    priors = war_rig_to_priors(doc)
+    # No seeds emitted from this paragraph (no associated_fields).
+    assert priors.get("seed_test_cases", []) == []
+
+
 def test_citadel_resolutions_propagate(specter_pass_1: dict, war_rig_pass_1: dict) -> None:
     resolutions = [
         {

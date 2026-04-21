@@ -155,6 +155,44 @@ def findings_to_priors(
 # (EIBCALEN, CORPT0AI) identifiers. Post-filtered against a reserved-word set.
 _COBOL_IDENT_RE = __import__("re").compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b")
 
+# Common COBOL prefix conventions for working-storage / linkage fields. The
+# bridge can't know which one a given program uses, so when a War Rig paragraph
+# mentions "DALYTRAN-STATUS" we try several possibilities — the AST binds
+# against whichever matches.
+_COBOL_PREFIXES = ("WS-", "LK-", "FS-", "MW-", "GW-", "DFH-")
+
+
+def _name_variants(field: str) -> list[str]:
+    """Produce plausible AST-name variants for a War Rig-emitted field name.
+
+    Returns `field` itself plus any prefix-strip and common-prefix-add variants
+    that differ. The list is deduplicated while preserving order so the
+    original name is tried first.
+    """
+    field = (field or "").strip().upper()
+    if not field:
+        return []
+
+    variants: list[str] = [field]
+
+    # Strip any recognized prefix.
+    for prefix in _COBOL_PREFIXES:
+        if field.startswith(prefix) and len(field) > len(prefix):
+            stripped = field[len(prefix):]
+            if stripped not in variants:
+                variants.append(stripped)
+            break
+
+    # Add each recognized prefix if the field doesn't already start with one.
+    already_prefixed = any(field.startswith(p) for p in _COBOL_PREFIXES)
+    if not already_prefixed:
+        for prefix in _COBOL_PREFIXES:
+            candidate = prefix + field
+            if candidate not in variants:
+                variants.append(candidate)
+
+    return variants
+
 # COBOL reserved words and common figurative constants / operators that the
 # field harvester should NOT treat as data fields. Kept small on purpose — this
 # isn't a full COBOL lexer; it's a filter for noise that repeatedly trips false
@@ -282,6 +320,24 @@ def war_rig_to_priors(
     if not branch_priorities["high"]:
         branch_priorities["high"] = _rule_precondition_locations(business_rules)
 
+    # Additional hint source: paragraph names from paragraph_literals. These
+    # are the paragraphs WR's prose documented with specific literal codes
+    # — precisely the paragraphs Specter's target selector should prioritize,
+    # because they carry status-check branches the fault-injection strategy
+    # can unlock if pointed at them. Paragraph names are actionable to
+    # Specter's per-branch selector in a way rule_ids are not.
+    existing_locations = {h.get("location") for h in branch_priorities["high"]}
+    for entry in open_questions.get("paragraph_literals") or []:
+        para = entry.get("paragraph")
+        if not para or para in existing_locations:
+            continue
+        literals = entry.get("literals") or []
+        branch_priorities["high"].append({
+            "location": para,
+            "reason": f"Paragraph documents literal codes: {', '.join(literals[:6])}",
+        })
+        existing_locations.add(para)
+
     # Seed test cases: one per rule, with input_state derived by parsing the
     # precondition. This is the holistic feedback Specter can't compute from the
     # AST alone — compound per-rule preconditions and alternative disjuncts
@@ -310,6 +366,34 @@ def war_rig_to_priors(
         "branch_priorities": branch_priorities,
         "fields_of_interest": list(fields_of_interest.values()),
     }
+
+    # Paragraph-literal seeds: War Rig's paragraph prose names specific status /
+    # response-code literals bound to specific fields (e.g., "WS-XREFFILE-STATUS
+    # = '23' means record not found"). Each (field, literal) pair becomes a
+    # seed test case — Specter couldn't compute these binds from the AST alone
+    # because the documented semantic is what pairs the field with the code.
+    #
+    # Name-alignment mitigation: War Rig's prose often abbreviates field names
+    # ("DALYTRAN-STATUS") while the AST carries the full identifier
+    # ("WS-DALYTRAN-STATUS"). Emit each seed in several name variants so at
+    # least one matches the variable Specter's injector actually binds to.
+    # Non-matching variants are silent no-ops at injection time, so the
+    # over-emission cost is negligible.
+    for entry in open_questions.get("paragraph_literals") or []:
+        para = entry.get("paragraph") or "UNKNOWN"
+        literals = entry.get("literals") or []
+        fields = entry.get("associated_fields") or []
+        if not literals or not fields:
+            continue
+        for field in fields:
+            for variant in _name_variants(field):
+                for lit in literals:
+                    seed_test_cases.append({
+                        "seed_id": f"dw-seed-{para}-{variant}-{lit}",
+                        "input_state": {variant: lit},
+                        "target_paragraph": para,
+                        "rationale": f"Paragraph {para} documents {field}={lit!r} (variant {variant})",
+                    })
 
     if seed_test_cases:
         priors["seed_test_cases"] = seed_test_cases

@@ -28,62 +28,79 @@ Alpha. The pipeline runs end-to-end on real COBOL (demonstrated on `CORPT00C` fr
 
 ```
 schemas/     JSON Schema Draft 2020-12 IPC contracts
-skills/      9 Claude Code skills (SKILL.md each)
+skills/      Claude Code skills (SKILL.md each)
 prompts/     Jinja2 Challenger templates
 src/         Python helpers backing the skills
 fixtures/    Hand-authored sample-module fixtures
 scripts/     validate_schemas.py, capture_fixture.py
-tests/       pytest suites (56 tests)
+tests/       pytest suites
 work/        Per-module runtime artifacts (gitignored)
+```
+
+## Environment Expectations
+
+The pipeline assumes War Rig, Specter, and Citadel live as sibling checkouts that each expose a doof-wagon bridge. Set these for the example snippets below (use whatever paths match your checkout):
+
+```bash
+export DOOF_WAGON_HOME=/path/to/doof-wagon       # this repo
+export WAR_RIG_HOME=/path/to/war_rig
+export SPECTER_HOME=/path/to/specter
+export CITADEL_HOME=/path/to/citadel             # often $WAR_RIG_HOME/citadel
+export CARDDEMO_ROOT=/path/to/aws-mainframe-modernization-carddemo  # optional sample
 ```
 
 ## Quickstart
 
 ```bash
+cd "$DOOF_WAGON_HOME"
 uv sync --extra dev
-uv run pytest                              # 56 passing
+uv run pytest                              # passes
 uv run python scripts/validate_schemas.py  # validates fixtures + any work/ artifacts
 ```
 
 ## Running the coordinated pipeline
 
-See `skills/run-coordinated-system/SKILL.md` for the complete recipe. The short version, for a module named `CORPT00C`:
+See `skills/run-coordinated-system/SKILL.md` for the complete recipe. The short version, for a module `$MODULE`:
 
 ```bash
-# 1. Wipe temp dirs, create the work tree
 MODULE=CORPT00C
-rm -rf /home/andras/specter/run/${MODULE,,}_*  \
-       /home/andras/aws-mainframe-modernization-carddemo/app/cbl/.specter_build_${MODULE}  \
-       /home/andras/doof-wagon/work/${MODULE}
-mkdir -p /home/andras/doof-wagon/work/${MODULE}/round_1
+CBL="$CARDDEMO_ROOT/app/cbl/${MODULE}.cbl"
+AST="${CBL}.ast"
+CPY1="$CARDDEMO_ROOT/app/cpy"
+CPY2="$CARDDEMO_ROOT/app/cpy-bms"
+SPEC_RUN="$SPECTER_HOME/run/${MODULE,,}_doof1"
+WORK="$DOOF_WAGON_HOME/work/$MODULE"
+
+# 1. Wipe temp dirs, create the work tree
+rm -rf "$SPECTER_HOME/run/${MODULE,,}_"* \
+       "$CARDDEMO_ROOT/app/cbl/.specter_build_${MODULE}" \
+       "$WORK"
+mkdir -p "$WORK/round_1"
 
 # 2. War Rig round 1 (cold) — writes an open_questions.v1 doc
-cd /home/andras/war_rig && uv run war-rig analyze \
-  /path/to/${MODULE}.cbl \
-  --doof-wagon-output /home/andras/doof-wagon/work/${MODULE}/round_1/war_rig_out.json \
-  --module-name ${MODULE} --round-num 1
+( cd "$WAR_RIG_HOME" && uv run war-rig analyze "$CBL" \
+    --doof-wagon-output "$WORK/round_1/war_rig_out.json" \
+    --module-name "$MODULE" --round-num 1 )
 
 # 3. Translate WR → Specter priors (fields + seeds + branch hints)
-cd /home/andras/doof-wagon && uv run python -c "
-import json
+( cd "$DOOF_WAGON_HOME" && uv run python -c "
+import json, os
 from pathlib import Path
 from doof_wagon.translate import war_rig_to_priors
-wr = json.load(open('work/${MODULE}/round_1/war_rig_out.json'))
-Path('work/${MODULE}/round_1/specter_priors.json').write_text(
-    json.dumps(war_rig_to_priors(wr), indent=2)
-)
-"
+work = Path(os.environ['WORK'])
+wr = json.load(open(work / 'round_1/war_rig_out.json'))
+(work / 'round_1/specter_priors.json').write_text(json.dumps(war_rig_to_priors(wr), indent=2))
+" )
 
 # 4. Specter round 1 with --priors — consumes seeds + fields
-cd /home/andras/specter && .venv/bin/python -m specter \
-  /path/to/${MODULE}.cbl.ast \
-  --cobol-coverage --cobol-source /path/to/${MODULE}.cbl \
-  --copybook-dir /path/to/cpy --copybook-dir /path/to/cpy-bms \
-  --coverage-budget 500 --coverage-timeout 600 \
-  --test-store /home/andras/specter/run/${MODULE,,}_doof1/tests.jsonl \
-  --priors /home/andras/doof-wagon/work/${MODULE}/round_1/specter_priors.json \
-  --doof-wagon-output /home/andras/doof-wagon/work/${MODULE}/round_1/specter_out.json \
-  --module-name ${MODULE} --round-num 1
+( cd "$SPECTER_HOME" && .venv/bin/python -m specter "$AST" \
+    --cobol-coverage --cobol-source "$CBL" \
+    --copybook-dir "$CPY1" --copybook-dir "$CPY2" \
+    --coverage-budget 500 --coverage-timeout 600 \
+    --test-store "$SPEC_RUN/tests.jsonl" \
+    --priors "$WORK/round_1/specter_priors.json" \
+    --doof-wagon-output "$WORK/round_1/specter_out.json" \
+    --module-name "$MODULE" --round-num 1 )
 
 # 5. Iterate or synthesize — see the skills.
 ```

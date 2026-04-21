@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "module": "PROCESS-PAYMENT-ELIGIBILITY",
+  "round": 2,
+  "consumer": "war_rig",
+  "challenger_inputs": [
+    {
+      "finding_id": "G1",
+      "finding_type": "UNDOCUMENTED_PATH",
+      "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-75",
+      "evidence": {
+        "path_id": "PATH-04",
+        "constraint": "CUSTOMER-STATUS == 'NEW' AND PAYMENT-AMOUNT <= NEW-CUST-LIMIT",
+        "outcome": "ELIGIBILITY = 'APPROVED'"
+      },
+      "prompt": "Specter reached this path at PROCESS-PAYMENT-ELIGIBILITY:LINE-75 with no business rule covering it:\n\nPath constraint: `CUSTOMER-STATUS == 'NEW' AND PAYMENT-AMOUNT <= NEW-CUST-LIMIT`\nOutcome: ELIGIBILITY = 'APPROVED'\n\nIs this intentional silent handling, a missing rule, or dead code?"
+    },
+    {
+      "finding_id": "G2",
+      "finding_type": "UNDOCUMENTED_PATH",
+      "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-92",
+      "evidence": {
+        "path_id": "PATH-05",
+        "constraint": "CUSTOMER-STATUS == 'SUSPENDED'",
+        "outcome": "ELIGIBILITY = 'REJECTED'"
+      },
+      "prompt": "Specter reached this path at PROCESS-PAYMENT-ELIGIBILITY:LINE-92 with no business rule covering it:\n\nPath constraint: `CUSTOMER-STATUS == 'SUSPENDED'`\nOutcome: ELIGIBILITY = 'REJECTED'\n\nIs this intentional silent handling, a missing rule, or dead code?"
+    },
+    {
+      "finding_id": "G3",
+      "finding_type": "EXTERNAL_DEPENDENCY_UNRESOLVED",
+      "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-42",
+      "evidence": {
+        "field": "PROBATION-LIMIT",
+        "first_use": "LINE-42"
+      },
+      "prompt": "Specter cannot resolve the external dependency at PROCESS-PAYMENT-ELIGIBILITY:LINE-42: field `PROBATION-LIMIT` first used at LINE-42. Citadel has been queried for the source; in the meantime, please document any intent constraints you expect on this field."
+    }
+  ]
+}

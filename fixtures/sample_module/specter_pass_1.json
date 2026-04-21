@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "module": "PROCESS-PAYMENT-ELIGIBILITY",
+  "round": 1,
+  "producer": "specter",
+  "coverage": {
+    "paths_total": 7,
+    "paths_covered": 5,
+    "paths_unsat": 2
+  },
+  "paths": [
+    {
+      "path_id": "PATH-01",
+      "constraint": "CUSTOMER-STATUS == 'PROBATION' AND PAYMENT-AMOUNT > PROBATION-LIMIT",
+      "outcome": "ELIGIBILITY = 'REJECTED'",
+      "mapped_war_rig_rule_ids": ["R1"]
+    },
+    {
+      "path_id": "PATH-02",
+      "constraint": "CUSTOMER-STATUS == 'GOOD'",
+      "outcome": "ELIGIBILITY = 'APPROVED'",
+      "mapped_war_rig_rule_ids": ["R2"]
+    },
+    {
+      "path_id": "PATH-03",
+      "constraint": "CUSTOMER-STATUS == 'NEW' AND PAYMENT-AMOUNT > NEW-CUST-LIMIT",
+      "outcome": "ELIGIBILITY = 'MANUAL_REVIEW'",
+      "mapped_war_rig_rule_ids": ["R3"]
+    },
+    {
+      "path_id": "PATH-04",
+      "constraint": "CUSTOMER-STATUS == 'NEW' AND PAYMENT-AMOUNT <= NEW-CUST-LIMIT",
+      "outcome": "ELIGIBILITY = 'APPROVED'",
+      "mapped_war_rig_rule_ids": []
+    },
+    {
+      "path_id": "PATH-05",
+      "constraint": "CUSTOMER-STATUS == 'SUSPENDED'",
+      "outcome": "ELIGIBILITY = 'REJECTED'",
+      "mapped_war_rig_rule_ids": []
+    }
+  ],
+  "gaps": [
+    {
+      "gap_id": "G1",
+      "type": "UNDOCUMENTED_PATH",
+      "severity": "HIGH",
+      "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-75",
+      "evidence": {
+        "path_id": "PATH-04",
+        "constraint": "CUSTOMER-STATUS == 'NEW' AND PAYMENT-AMOUNT <= NEW-CUST-LIMIT",
+        "outcome": "ELIGIBILITY = 'APPROVED'"
+      },
+      "description": "New customers under NEW-CUST-LIMIT are silently approved with no rule coverage."
+    },
+    {
+      "gap_id": "G2",
+      "type": "UNDOCUMENTED_PATH",
+      "severity": "MEDIUM",
+      "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-92",
+      "evidence": {
+        "path_id": "PATH-05",
+        "constraint": "CUSTOMER-STATUS == 'SUSPENDED'",
+        "outcome": "ELIGIBILITY = 'REJECTED'"
+      },
+      "description": "SUSPENDED status is handled but not documented in business rules."
+    },
+    {
+      "gap_id": "G3",
+      "type": "EXTERNAL_DEPENDENCY_UNRESOLVED",
+      "severity": "HIGH",
+      "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-42",
+      "evidence": {
+        "field": "PROBATION-LIMIT",
+        "first_use": "LINE-42"
+      },
+      "description": "PROBATION-LIMIT source is external; concrete value cannot be propagated through paths."
+    }
+  ],
+  "unresolved_fields": [
+    {
+      "name": "PROBATION-LIMIT",
+      "first_use": "PROCESS-PAYMENT-ELIGIBILITY:LINE-42"
+    },
+    {
+      "name": "NEW-CUST-LIMIT",
+      "first_use": "PROCESS-PAYMENT-ELIGIBILITY:LINE-60"
+    }
+  ],
+  "round_metadata": {
+    "started_at": "2026-04-21T10:15:00Z",
+    "completed_at": "2026-04-21T10:47:12Z",
+    "specter_version": "0.3.1"
+  }
+}

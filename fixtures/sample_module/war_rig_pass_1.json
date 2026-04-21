@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "module": "PROCESS-PAYMENT-ELIGIBILITY",
+  "round": 1,
+  "producer": "war_rig",
+  "business_rules": [
+    {
+      "rule_id": "R1",
+      "description": "Reject payment when customer is on probation and payment exceeds PROBATION-LIMIT.",
+      "preconditions": "CUSTOMER-STATUS = 'PROBATION' AND PAYMENT-AMOUNT > PROBATION-LIMIT",
+      "postconditions": "ELIGIBILITY = 'REJECTED', REASON = 'PROBATION_EXCESS'"
+    },
+    {
+      "rule_id": "R2",
+      "description": "Approve payment when customer is in good standing.",
+      "preconditions": "CUSTOMER-STATUS = 'GOOD'",
+      "postconditions": "ELIGIBILITY = 'APPROVED'"
+    },
+    {
+      "rule_id": "R3",
+      "description": "Flag payment for manual review when customer is new and payment exceeds NEW-CUST-LIMIT.",
+      "preconditions": "CUSTOMER-STATUS = 'NEW' AND PAYMENT-AMOUNT > NEW-CUST-LIMIT",
+      "postconditions": "ELIGIBILITY = 'MANUAL_REVIEW'"
+    }
+  ],
+  "open_questions": [
+    {
+      "question_id": "Q1",
+      "question": "Where is PROBATION-LIMIT sourced? The copybook is not present in this module.",
+      "hint": "DATA_SOURCE",
+      "target_fields": ["PROBATION-LIMIT"]
+    },
+    {
+      "question_id": "Q2",
+      "question": "What happens when CUSTOMER-STATUS is neither 'PROBATION', 'GOOD', nor 'NEW'? Is there a default rule?",
+      "hint": "BRANCH_COVERAGE",
+      "target_fields": ["CUSTOMER-STATUS"]
+    },
+    {
+      "question_id": "Q3",
+      "question": "Is NEW-CUST-LIMIT a constant or derived per customer segment?",
+      "hint": "DATA_SOURCE",
+      "target_fields": ["NEW-CUST-LIMIT"]
+    }
+  ],
+  "branch_priority_hints": {
+    "high": [
+      {
+        "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-42",
+        "reason": "Probation check is the primary business concern per regulatory requirement."
+      }
+    ],
+    "low": [
+      {
+        "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-88",
+        "reason": "Suspected dead code branch in legacy bonus calculation."
+      }
+    ]
+  },
+  "dead_code_candidates": [
+    {
+      "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-88",
+      "confidence": "MEDIUM"
+    }
+  ],
+  "imperator_signoff": true,
+  "round_metadata": {
+    "started_at": "2026-04-21T10:00:00Z",
+    "completed_at": "2026-04-21T10:12:34Z",
+    "war_rig_version": "0.4.2"
+  }
+}

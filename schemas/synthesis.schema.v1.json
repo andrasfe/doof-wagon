@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://doof-wagon.local/schemas/synthesis.schema.v1.json",
+  "title": "Doof Wagon Module Synthesis (v1)",
+  "description": "Final per-module synthesis artifact. Produced once when the orchestration loop terminates (convergence, stable disagreement, or max rounds).",
+  "type": "object",
+  "required": [
+    "schema_version", "module", "rounds_executed", "converged",
+    "war_rig_intent", "specter_coverage", "gaps_resolved", "residue",
+    "resonance_score", "citadel_dependencies", "decision_log_path"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "module": { "type": "string", "minLength": 1 },
+    "rounds_executed": { "type": "integer", "minimum": 1 },
+    "converged": { "type": "boolean" },
+    "war_rig_intent": { "type": "string" },
+    "specter_coverage": {
+      "type": "object",
+      "required": ["paths_total", "paths_covered"],
+      "additionalProperties": false,
+      "properties": {
+        "paths_total": { "type": "integer", "minimum": 0 },
+        "paths_covered": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "gaps_resolved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gap_id", "resolution"],
+        "additionalProperties": false,
+        "properties": {
+          "gap_id": { "type": "string" },
+          "resolution": { "type": "string" }
+        }
+      }
+    },
+    "residue": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gap_id", "type", "severity", "description", "recommended_action"],
+        "additionalProperties": false,
+        "properties": {
+          "gap_id": { "type": "string" },
+          "type": { "type": "string" },
+          "severity": { "type": "string" },
+          "description": { "type": "string" },
+          "recommended_action": {
+            "enum": ["HUMAN_REVIEW", "CITADEL_TRACE", "DEFER"]
+          },
+          "ticket_id": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "resonance_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "citadel_dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["field", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "field": { "type": "string" },
+          "status": { "enum": ["RESOLVED", "PENDING", "FAILED"] }
+        }
+      }
+    },
+    "decision_log_path": { "type": "string" }
+  }
+}

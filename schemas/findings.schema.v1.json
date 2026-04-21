@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://doof-wagon.local/schemas/findings.schema.v1.json",
+  "title": "Specter Findings (v1)",
+  "description": "Specter's round output: coverage summary, per-path constraints and outcomes, gaps, unresolved fields.",
+  "type": "object",
+  "required": ["schema_version", "module", "round", "producer", "coverage", "paths", "gaps", "unresolved_fields", "round_metadata"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "module": { "type": "string", "minLength": 1 },
+    "round": { "type": "integer", "minimum": 1 },
+    "producer": { "const": "specter" },
+    "coverage": {
+      "type": "object",
+      "required": ["paths_total", "paths_covered", "paths_unsat"],
+      "additionalProperties": false,
+      "properties": {
+        "paths_total": { "type": "integer", "minimum": 0 },
+        "paths_covered": { "type": "integer", "minimum": 0 },
+        "paths_unsat": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path_id", "constraint", "outcome"],
+        "additionalProperties": false,
+        "properties": {
+          "path_id": { "type": "string", "minLength": 1 },
+          "constraint": { "type": "string" },
+          "outcome": { "type": "string" },
+          "mapped_war_rig_rule_ids": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gap_id", "type", "severity", "location", "evidence", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "gap_id": { "type": "string", "minLength": 1 },
+          "type": {
+            "enum": [
+              "UNDOCUMENTED_PATH",
+              "ALIASED_INTENT",
+              "UNREACHABLE_RULE",
+              "EXTERNAL_DEPENDENCY_UNRESOLVED"
+            ]
+          },
+          "severity": { "enum": ["HIGH", "MEDIUM", "LOW"] },
+          "location": { "type": "string" },
+          "evidence": { "type": "object" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "unresolved_fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "first_use"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "first_use": { "type": "string" }
+        }
+      }
+    },
+    "round_metadata": {
+      "type": "object",
+      "required": ["started_at", "completed_at", "specter_version"],
+      "additionalProperties": false,
+      "properties": {
+        "started_at": { "type": "string", "format": "date-time" },
+        "completed_at": { "type": "string", "format": "date-time" },
+        "specter_version": { "type": "string" }
+      }
+    }
+  }
+}

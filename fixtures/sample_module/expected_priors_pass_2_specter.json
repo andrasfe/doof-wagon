@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "module": "PROCESS-PAYMENT-ELIGIBILITY",
+  "round": 2,
+  "consumer": "specter",
+  "branch_priorities": {
+    "high": [
+      {
+        "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-42",
+        "reason": "Probation check is the primary business concern per regulatory requirement."
+      }
+    ],
+    "low": [
+      {
+        "location": "PROCESS-PAYMENT-ELIGIBILITY:LINE-88",
+        "reason": "Suspected dead code branch in legacy bonus calculation."
+      }
+    ]
+  },
+  "fields_of_interest": [
+    {
+      "name": "PROBATION-LIMIT",
+      "reason": "Where is PROBATION-LIMIT sourced? The copybook is not present in this module."
+    },
+    {
+      "name": "NEW-CUST-LIMIT",
+      "reason": "Is NEW-CUST-LIMIT a constant or derived per customer segment?"
+    }
+  ]
+}
